@@ -23,7 +23,7 @@ transient-prompt() {
   local -i width=$(( COLUMNS - $#now - 4 ))
   (( width < 0 )) && width=0
   {
-    PROMPT=$'\n'"%F{8}${(l:width::⎯:):-} "$'\uf43a'" ${now}%f"$'\n'"%F{8}❯%f "
+    PROMPT=$'\n'"%F{8}${(l:width::─:):-} "$'\uf43a'" ${now}%f"$'\n'"%F{8}❯%f "
     zle .reset-prompt
   } always {
     # Ctrl-C can land mid-redraw; without this the transient prompt sticks.
