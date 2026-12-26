@@ -14,7 +14,8 @@ setopt HIST_REDUCE_BLANKS      # Remove superfluous blanks before recording
 # history search
 if (( $+commands[fzf] )); then
 	source <(fzf --zsh)                             # Use fzf with ^R
-	bindkey "${terminfo[kcuu1]}" fzf-history-widget # Use fzf when pressing up arrow for history
+	# Use fzf when pressing up arrow for history (dumb terminals have no arrow keys)
+	[[ -n ${terminfo[kcuu1]} ]] && bindkey "${terminfo[kcuu1]}" fzf-history-widget
 else
 	# TODO: doesn't even sort of work
 	zmodload zsh/complist

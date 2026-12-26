@@ -1,35 +1,40 @@
-# Initialize starship.rs with main prompt
+# starship draws the main prompt; zsh draws the transient one left behind after Enter.
+# Without starship, or on a dumb terminal, keep zsh's default prompt.
+[[ $TERM != dumb ]] && (( $+commands[starship] )) || return 0
+
 export STARSHIP_CONFIG=$STARSHIP_MAIN_PROMPT
 eval "$(starship init zsh)"
+unset RPROMPT # no right_format, so this only cost an extra starship run per prompt
 
-# Redraw the prompt every second for "live" time
-# TMOUT=1
-# TRAPALRM() { zle .reset-prompt }
-
-# Configure transient prompt
+# Clear the screen and redraw. Erasing the prompt first keeps it out of the
+# scrollback in terminals that save the screen on clear.
 clear-screen-clean() {
   local prompt_height=2
-
-  # Erase the current prompt by overwriting it with blank lines
-  # Move to the beginning of prompt, then clear those lines
-  print -n "\e[${prompt_height}F" # Move to start of prompt (column 1)
-  print -n "\e[0J"                # Clear from cursor to end of screen
-
-  # Clear visible screen only (no scrollback manipulation)
+  print -n "\e[${prompt_height}F\e[0J"
   print -n "\e[H\e[2J"
-
-  # Redraw prompt fresh
   zle .reset-prompt
 }
-
 zle -N clear-screen-clean
-
 bindkey '^L' clear-screen-clean
 
-zle-line-init() {
-  echoti smkx
-  emulate -L zsh
+# Collapse the finished prompt to a rule, the time Enter was pressed and a dim ❯.
+transient-prompt() {
+  local main=$PROMPT now=${(%):-%D{%l:%M:%S %p}}
+  local -i width=$(( COLUMNS - $#now - 4 ))
+  (( width < 0 )) && width=0
+  {
+    PROMPT=$'\n'"%F{8}${(l:width::⎯:):-} "$'\uf43a'" ${now}%f"$'\n'"%F{8}❯%f "
+    zle .reset-prompt
+  } always {
+    # Ctrl-C can land mid-redraw; without this the transient prompt sticks.
+    PROMPT=$main
+    TRY_BLOCK_ERROR=0 TRY_BLOCK_INTERRUPT=0
+  }
+}
 
+zle-line-init() {
+  (( $+terminfo[smkx] )) && echoti smkx
+  emulate -L zsh
   [[ $CONTEXT == start ]] || return 0
 
   while true; do
@@ -39,13 +44,7 @@ zle-line-init() {
     [[ -o ignore_eof ]] || exit 0
   done
 
-  # Switch to transient starship config
-  export STARSHIP_CONFIG=$STARSHIP_TRANSIENT_PROMPT
-
-  zle .reset-prompt
-
-  # Switch back to main config for next prompt
-  export STARSHIP_CONFIG=$STARSHIP_MAIN_PROMPT
+  transient-prompt
 
   if (( ret )); then
     zle .send-break
@@ -56,7 +55,9 @@ zle-line-init() {
 }
 
 zle-line-finish() {
-	echoti rmkx
+  (( $+terminfo[rmkx] )) && echoti rmkx
 }
 
+# Both must be registered: zsh ignores a plain function with these names.
 zle -N zle-line-init
+zle -N zle-line-finish
