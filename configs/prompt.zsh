@@ -2,6 +2,10 @@
 # Without starship, or on a dumb terminal, keep zsh's default prompt.
 [[ $TERM != dumb ]] && (( $+commands[starship] )) || return 0
 
+# Show the machine's name everywhere except on the Mac I'm sitting at. Starship's own
+# check needs SSH_CONNECTION, which may be missing in Rex tabs on remote machines.
+[[ $OSTYPE != darwin* || -n $SSH_CONNECTION ]] && export PROMPT_SHOW_HOST=1
+
 export STARSHIP_CONFIG=$STARSHIP_MAIN_PROMPT
 eval "$(starship init zsh)"
 unset RPROMPT # no right_format, so this only cost an extra starship run per prompt
